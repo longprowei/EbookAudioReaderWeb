@@ -1,0 +1,31 @@
+{
+  "name": "ink-and-echo",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "node --import tsx --test tests/*.test.*",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "lucide-react": "^0.562.0",
+    "idb": "^8.0.3"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^5",
+    "vite": "^7",
+    "typescript": "^5.9",
+    "tsx": "^4",
+    "iconv-lite": "^0.7",
+    "@playwright/test": "^1.55"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}

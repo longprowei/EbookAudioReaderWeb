@@ -1,0 +1,12 @@
+{
+  "terminal.integrated.profiles.osx": {
+    "Ink & Echo (zsh)": {
+      "path": "/bin/zsh",
+      "args": []
+    }
+  },
+  "terminal.integrated.defaultProfile.osx": "Ink & Echo (zsh)",
+  "terminal.integrated.env.osx": {
+    "PATH": "${workspaceFolder}/.runtime/node/bin:${workspaceFolder}/.runtime/dotnet:${env:PATH}"
+  }
+}

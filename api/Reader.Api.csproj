@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
+    <Product>Ink &amp; Echo</Product>
+    <AssemblyTitle>Ink &amp; Echo API</AssemblyTitle>
+    <UserSecretsId>folio-personal-reader-api-v1</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Google.Apis.Auth" Version="1.79.0" />
+  </ItemGroup>
+  <Target Name="IncludeReaderClient" AfterTargets="ComputeFilesToPublish">
+    <Error Condition="!Exists('../web/dist/index.html')" Text="Build the Vite frontend before publishing the API." />
+    <ItemGroup>
+      <ReaderClientFile Include="../web/dist/**/*" />
+      <ResolvedFileToPublish Include="@(ReaderClientFile)" RelativePath="wwwroot/%(ReaderClientFile.RecursiveDir)%(ReaderClientFile.Filename)%(ReaderClientFile.Extension)" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+</Project>
