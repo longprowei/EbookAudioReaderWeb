@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import iconv from 'iconv-lite'
+import { makeEpub, novel } from '../epubFixture'
 const headers = { 'X-Folio-Request': '1' }
 async function signIn(page: Page) {
   await page.getByRole('button', { name: 'Voice studio', exact: true }).click()
@@ -9,7 +10,7 @@ async function signIn(page: Page) {
 }
 async function pick(page: Page, text: string, title = '游记') {
   await page.getByRole('button', { name: 'Library', exact: true }).click()
-  await page.getByRole('button', { name: 'Import TXT' }).click()
+  await page.getByRole('button', { name: 'Import Book' }).click()
   await page
     .locator('input[type=file]')
     .setInputFiles({
@@ -125,6 +126,73 @@ test('preview requires owner login, plays one sample, and provider failure is re
   )
   await listen(page, '再次尝试。')
   await expect(page.locator('.speaking')).toContainText('再次尝试。')
+})
+
+test('EPUB import is local, preserves TXT and plays across chapters with offline replay', async ({
+  page,
+  context,
+}) => {
+  const sent: { text: string; voice: string }[] = []
+  const external: string[] = []
+  context.on('request', (request) => {
+    if (request.url().startsWith('https://example.invalid'))
+      external.push(request.url())
+    if (request.url().endsWith('/api/narrate'))
+      sent.push(request.postDataJSON())
+  })
+  await page.goto('/')
+  await signIn(page)
+  await pick(page, '第一章 茶\n清晨。\n第二章 雨\n雨后。')
+  await page.getByLabel('Current chapter').selectOption('1')
+  await page.getByRole('button', { name: 'Library', exact: true }).click()
+  await page.getByRole('button', { name: 'Import Book' }).click()
+  const input = page.locator('input[type=file]')
+  await input.setInputFiles({
+    name: 'bad.epub',
+    mimeType: 'application/epub+zip',
+    buffer: Buffer.from('broken'),
+  })
+  await expect(page.getByRole('alert')).toContainText('damaged')
+  const file = await makeEpub(novel(3))
+  await input.setInputFiles({
+    name: file.name,
+    mimeType: file.type,
+    buffer: Buffer.from(await file.arrayBuffer()),
+  })
+  await expect(
+    page.getByRole('heading', { name: '四季', exact: true }),
+  ).toBeVisible()
+  await expect(page.getByText('Test Author · Chinese · EPUB')).toBeVisible()
+  expect(sent).toEqual([])
+  expect(external).toEqual([])
+  await listen(page, '春風吹來。')
+  await expect(page.locator('.speaking')).toContainText('春風吹來。')
+  await expect(page.getByRole('button', { name: 'Show passage' })).toBeVisible()
+  await page.getByRole('button', { name: 'Show passage' }).click()
+  await expect(page.locator('.speaking')).toContainText('夏日的陽光。')
+  await page.getByRole('button', { name: 'Pause', exact: true }).click()
+  await page.getByLabel('Current chapter').selectOption('2')
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
+  await context.setOffline(true)
+  await page.reload()
+  const card = page.locator('.book-card').filter({ hasText: '四季' })
+  await expect(card).toContainText('EPUB')
+  await expect(card.locator('img')).toHaveJSProperty('naturalWidth', 1)
+  await card.click()
+  await expect(page.getByLabel('Current chapter')).toHaveValue('2')
+  await page.getByRole('button', { name: 'Resume listening' }).click()
+  await expect(
+    page.getByRole('button', { name: 'Pause', exact: true }),
+  ).toBeVisible()
+  await page.getByRole('button', { name: 'Stop', exact: true }).click()
+  expect(sent).toEqual([
+    { text: '春風吹來。', voice: 'cmn-CN-Wavenet-A' },
+    { text: '夏日的陽光。', voice: 'cmn-CN-Wavenet-A' },
+  ])
+  await page.getByRole('button', { name: 'Library', exact: true }).click()
+  await page.locator('.book-card').filter({ hasText: '游记' }).click()
+  await expect(page.getByLabel('Current chapter')).toHaveValue('1')
+  await expect(page.getByText('雨后。')).toBeVisible()
 })
 
 test('API rejects unauthenticated, cross-origin-form, oversized, unsupported and over-budget requests', async ({

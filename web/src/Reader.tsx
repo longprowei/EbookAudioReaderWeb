@@ -121,8 +121,12 @@ export function Reader({
         <div>
           <h1>{book.title}</h1>
           <p>
-            {book.subtitle ||
-              book.language + ' · ' + book.encoding.toUpperCase()}
+            {book.format === 'epub'
+              ? [book.author, book.language, 'EPUB'].filter(Boolean).join(' · ')
+              : book.subtitle ||
+                [book.language, book.encoding?.toUpperCase()]
+                  .filter(Boolean)
+                  .join(' · ')}
           </p>
         </div>
       </header>

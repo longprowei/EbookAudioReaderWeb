@@ -8,7 +8,7 @@ const chineseChapter = /^第\s*[零〇一二三四五六七八九十百千万萬
 const englishChapter = /^(?:chapter|part|book|volume)\s+(?:\d+|[ivxlcdm]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)(?=$|[\s.:：—–-])/i;
 const namedChapter = /^(?:序|序章|序言|前言|引子|楔子|尾声|尾聲|后记|後記|终章|終章|prologue|epilogue|preface)(?:$|[\s:：—–-])/i;
 
-function isHeading(line: string) {
+export function isHeading(line: string) {
   if (line.length > 100 || /[。！？.!?]["'”’」』]?$/.test(line)) {
     return false;
   }

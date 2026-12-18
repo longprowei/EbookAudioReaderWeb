@@ -355,6 +355,8 @@ dialog > p {
   gap: 17px;
 }
 .book-card {
+  display: flex;
+  flex-direction: column;
   padding: 0;
   text-align: left;
   border: 1px solid #d8dbd0;
@@ -370,6 +372,8 @@ dialog > p {
   box-shadow: 0 5px 15px #2a3c2a14;
 }
 .book-stage {
+  width: 100%;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   height: clamp(135px, 13vw, 197px);
   display: grid;
   place-items: center;
@@ -381,6 +385,25 @@ dialog > p {
 }
 .stage-2 {
   background: radial-gradient(ellipse at top, #eae2d2, #dcd2ba);
+}
+.epub-cover {
+  height: 82%;
+  max-height: 100%;
+  max-width: 90%;
+  object-fit: contain;
+  filter: drop-shadow(3px 5px 5px #253e3638);
+}
+.card-info p, .feature p, .page-title p {
+  overflow-wrap: anywhere;
+}
+.encoding-options {
+  margin: 12px 0;
+}
+.encoding-options summary {
+  cursor: pointer;
+  padding: 10px 0;
+  font-size: 0.9rem;
+  color: var(--ink);
 }
 .cover {
   container-type: inline-size;
@@ -612,6 +635,7 @@ dialog::backdrop {
   min-width: 0;
 }
 .reader-toolbar select {
+  min-width: 0;
   max-width: 100%;
   border: 0;
 }
@@ -865,6 +889,9 @@ dialog::backdrop {
   .book-stage {
     height: 100%;
     min-height: 119px;
+  }
+  .epub-cover {
+    height: 100px;
   }
   .cover {
     height: 90px;

@@ -11,7 +11,11 @@ export interface Book {
   chapters: Chapter[]
   added: number
   language: 'Chinese' | 'English'
-  encoding: string
+  // Books saved before EPUB support have no format field and are TXT.
+  format?: 'txt' | 'epub'
+  author?: string
+  coverImage?: { bytes: ArrayBuffer; mime: string }
+  encoding?: string
   cover: number
   sample: boolean
 }
@@ -54,25 +58,44 @@ export function decodeTxt(bytes: Uint8Array, override = 'auto') {
   }
 }
 
-export function makeBook(title: string, text: string, encoding: string): Book {
-  const chapters = parseBookText(text).map((c) => ({
-    title: c.title,
-    paragraphs: c.text.split(/\n+/).filter((s) => s.trim()),
-  }))
-  if (!chapters.length) throw new Error('This TXT file is empty.')
+export function bookDetails(book: Book) {
+  if (book.format === 'epub') return book.author || ''
+  return book.subtitle || book.encoding?.toUpperCase() || ''
+}
+
+export function sectionCount(book: Book) {
+  const unit = book.format === 'epub' ? 'section' : 'chapter'
+  const count = book.chapters.length
+  return count + ' ' + unit + (count === 1 ? '' : 's')
+}
+
+export function newBook(
+  title: string,
+  chapters: Chapter[],
+  language: Book['language'],
+): Book {
   return {
     id: crypto.randomUUID(),
     title,
     subtitle: '',
     chapters,
     added: Date.now(),
-    encoding,
-    language: /\p{Script=Han}/u.test(text.slice(0, 5000))
-      ? 'Chinese'
-      : 'English',
+    language,
     sample: false,
     cover: Array.from(title).reduce((sum, c) => sum + c.codePointAt(0)!, 0) % 3,
   }
+}
+
+export function makeBook(title: string, text: string, encoding: string): Book {
+  const chapters = parseBookText(text).map((c) => ({
+    title: c.title,
+    paragraphs: c.text.split(/\n+/).filter((s) => s.trim()),
+  }))
+  if (!chapters.length) throw new Error('This TXT file is empty.')
+  const language = /\p{Script=Han}/u.test(text.slice(0, 5000))
+    ? 'Chinese'
+    : 'English'
+  return { ...newBook(title, chapters, language), format: 'txt', encoding }
 }
 export async function importTxt(file: File, encoding: string) {
   if (!/\.txt$/i.test(file.name)) throw new Error('Please choose a .txt file.')

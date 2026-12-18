@@ -15,7 +15,8 @@ import {
   Volume2,
   X,
 } from 'lucide-react'
-import { beginning, importTxt, type Book } from './lib/books'
+import { beginning, bookDetails, sectionCount, type Book } from './lib/books'
+import { importBook } from './lib/importBook'
 import {
   loadBooks,
   saveBook,
@@ -37,6 +38,28 @@ const navigation = [
 export type VoiceChoice = 'Automatic' | 'Chinese' | 'English'
 
 function BookCover({ book }: { book: Book }) {
+  const [url, setUrl] = useState('')
+  const image = book.coverImage
+  useEffect(() => {
+    if (!image) return
+    const source = URL.createObjectURL(
+      new Blob([image.bytes], { type: image.mime }),
+    )
+    setUrl(source)
+    return () => URL.revokeObjectURL(source)
+  }, [image])
+
+  if (url) {
+    return (
+      <img
+        className="epub-cover"
+        src={url}
+        alt=""
+        loading="lazy"
+        onError={() => setUrl('')}
+      />
+    )
+  }
   return (
     <div className={'cover cover-' + book.cover} aria-hidden="true">
       <img alt="" src={images[book.cover]} />
@@ -124,7 +147,9 @@ export default function App() {
   }
   const visible = books
     .filter((b) =>
-      (b.title + ' ' + b.subtitle).toLowerCase().includes(query.toLowerCase()),
+      (b.title + ' ' + bookDetails(b))
+        .toLowerCase()
+        .includes(query.toLowerCase()),
     )
     .sort((a, b) =>
       order === 'Title' ? a.title.localeCompare(b.title) : b.added - a.added,
@@ -188,7 +213,7 @@ export default function App() {
                 <p>Books saved on this device.</p>
               </div>
               <button className="primary" onClick={() => setImporting(true)}>
-                <Plus size={17} /> Import TXT
+                <Plus size={17} /> Import Book
               </button>
             </header>
             {active && (
@@ -203,7 +228,9 @@ export default function App() {
                   <h2 lang={active.language === 'Chinese' ? 'zh' : 'en'}>
                     {active.title}
                   </h2>
-                  {active.subtitle && <p>{active.subtitle}</p>}
+                  {(active.author || active.subtitle) && (
+                    <p>{active.author || active.subtitle}</p>
+                  )}
                   <button onClick={() => open(active)}>
                     <BookOpen size={16} /> Open reader{' '}
                     <ChevronRight size={15} />
@@ -252,15 +279,18 @@ export default function App() {
                     <div className="card-info">
                       <div className="meta">
                         {book.language} <i />{' '}
-                        {book.sample ? 'Sample TXT' : 'TXT'}
+                        {book.sample
+                          ? 'Sample TXT'
+                          : book.format === 'epub'
+                            ? 'EPUB'
+                            : 'TXT'}
                       </div>
                       <h3>{book.title}</h3>
-                      <p>{book.subtitle || book.encoding.toUpperCase()}</p>
+                      {bookDetails(book) && <p>{bookDetails(book)}</p>}
                       <div className="card-foot">
                         <span>
                           <BookOpen size={14} />
-                          {book.chapters.length}{' '}
-                          {book.chapters.length === 1 ? 'chapter' : 'chapters'}
+                          {sectionCount(book)}
                         </span>
                         <ChevronRight size={15} />
                       </div>
@@ -302,8 +332,15 @@ export default function App() {
         <ImportDialog
           close={() => setImporting(false)}
           complete={async (book) => {
-            await saveBook(book)
+            try {
+              await saveBook(book)
+            } catch {
+              throw new Error(
+                'Could not save the book. Check available browser storage.',
+              )
+            }
             setBooks((items) => [book, ...items])
+            setQuery('')
             setImporting(false)
             open(book)
           }}
@@ -328,9 +365,12 @@ function ImportDialog({
     ref.current?.showModal()
   }, [])
   return (
-    <dialog ref={ref} onCancel={close}>
+    <dialog
+      ref={ref}
+      onCancel={(event) => (busy ? event.preventDefault() : close())}
+    >
       <div className="dialog-head">
-        <h2>Import TXT</h2>
+        <h2>Import Book</h2>
         <button
           className="icon"
           aria-label="Close import"
@@ -340,26 +380,29 @@ function ImportDialog({
           <X size={20} />
         </button>
       </div>
-      <p>
-        Choose a book from Files. The text stays on this device when you import
-        it.
-      </p>
-      <label className="field">
-        Text encoding
-        <select value={encoding} onChange={(e) => setEncoding(e.target.value)}>
-          <option value="auto">Detect automatically</option>
-          <option value="utf-8">UTF-8</option>
-          <option value="gb18030">GBK / GB18030</option>
-          <option value="big5">Big5</option>
-          <option value="utf-16le">UTF-16 LE</option>
-        </select>
-      </label>
+      <p>Choose a TXT or DRM-free EPUB. Books are imported on this device.</p>
+      <details className="encoding-options">
+        <summary>TXT encoding</summary>
+        <label className="field">
+          Text encoding
+          <select
+            value={encoding}
+            onChange={(e) => setEncoding(e.target.value)}
+          >
+            <option value="auto">Detect automatically</option>
+            <option value="utf-8">UTF-8</option>
+            <option value="gb18030">GBK / GB18030</option>
+            <option value="big5">Big5</option>
+            <option value="utf-16le">UTF-16 LE</option>
+          </select>
+        </label>
+      </details>
       <label className="file-button primary">
         <FileText size={17} />
-        {busy ? 'Importing…' : 'Choose TXT file'}
+        {busy ? 'Importing…' : 'Choose book file'}
         <input
           type="file"
-          accept=".txt,text/plain"
+          accept=".txt,.epub,text/plain,application/epub+zip"
           disabled={busy}
           onChange={async (e) => {
             const file = e.target.files?.[0]
@@ -368,7 +411,7 @@ function ImportDialog({
             setBusy(true)
             setError('')
             try {
-              await complete(await importTxt(file, encoding))
+              await complete(await importBook(file, encoding))
             } catch (err) {
               setError(
                 err instanceof Error

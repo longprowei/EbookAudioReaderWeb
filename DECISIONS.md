@@ -1,17 +1,18 @@
 # Ink & Echo — decisions and boundaries
 
-## What v1 must do
+## Reading workflow
 
-One person opens a Chinese or English TXT from their device, reads silently in the browser, taps a paragraph and chooses **Listen from here**. Audio starts with that paragraph and advances in order. The reader can pause, read ahead, and restart elsewhere. Replaying a completed passage with the same voice and settings should cost nothing.
+One person opens a Chinese or English TXT or DRM-free EPUB from their device, reads silently in the browser, taps a paragraph and chooses **Listen from here**. Audio starts with that paragraph and advances in order. The reader can pause, read ahead, and restart elsewhere. Replaying a completed passage with the same voice and settings should cost nothing.
 
-The first milestone is this TXT-to-audio workflow. DRM-free EPUB import and Home Screen installation are later milestones. Cloud library sync, shared accounts and whole-book audio generation are outside the current scope.
+Stage 1 introduced TXT reading and narration. Stage 2 adds text-based EPUB 2 and 3 books to the same reader. Home Screen installation is a later milestone. Cloud library sync, shared accounts and whole-book audio generation are outside the current scope.
 
 ## Decisions to preserve
 
 | Area | Decision and reason |
 | --- | --- |
 | Platform | Ink & Echo is a standalone, mobile-first web app for modern browsers. Chrome on iPhone is the primary use case. The client uses React, TypeScript and Vite. The server uses ASP.NET Core. |
-| Import | Import is entirely local, from file selection through decoding, parsing and saving. Preserve chapter boundaries, indentation and opening pages when importing books. After BOM handling and strict UTF-8, score GB18030 (including GBK), Big5 and UTF-16 LE. Keep the manual encoding choice for ambiguous files. Regression fixtures live in [the web tests](web/tests/). |
+| TXT import | Import is entirely local, from file selection through decoding, parsing and saving. Preserve chapter boundaries, indentation and opening pages when importing books. After BOM handling and strict UTF-8, score GB18030 (including GBK), Big5 and UTF-16 LE. Keep the manual encoding choice for ambiguous files. Regression fixtures live in [the web tests](web/tests/). |
+| EPUB import | Use an isolated browser worker to read the archive in spine order. Resolve EPUB 3 navigation and EPUB 2 NCX targets, then extract plain paragraphs. A shared chapter model keeps reading, narration and caching consistent across formats. Store local raster covers and metadata. Ignore scripts, remote resources, publisher styling and inline media. Bound archive expansion for mobile memory. [Import limits](README.md#how-the-milestone-works) |
 | Library and positions | IndexedDB holds the books, settings, reading position, listening position and completed audio for this browser origin. Reading ahead must preserve the listening chapter, paragraph, passage and elapsed seconds. A change of host, scheme or port gives the browser a different library. |
 | Narration | Use Google Cloud Text-to-Speech for Mandarin and English, with a short voice preview. Send only the current passage and voice on a cache miss. Surface offline, sign-in and provider failures explicitly. Browser and operating-system voices are outside the design. |
 | Playback and cost | One audio element owns playback. A jump or stop aborts the pending request and invalidates its callbacks so late audio cannot take over. Look up audio by provider, voice, synthesis settings and exact passage text before requesting synthesis. Store MP3 bytes as an ArrayBuffer for WebKit compatibility. See [the player](web/src/lib/player.ts). |
@@ -20,6 +21,12 @@ The first milestone is this TXT-to-audio workflow. DRM-free EPUB import and Home
 | Development | Keep runtime selection project-scoped so other projects on the Mac can use older tools. [.nvmrc](.nvmrc), [global.json](global.json) and [the npm lockfile](web/package-lock.json) record the versions. The macOS VS Code workspace puts the local tools first on PATH in new terminals. Runtime binaries live in the Git-ignored `.runtime/` directory. [Run locally](README.md#run-locally) |
 
 Google voice IDs, prices and quotas can change. The [setup guide](README.md#google-cloud-setup-and-cost) records the checked defaults and official sources. Recheck those sources when changing providers, voices or cost assumptions.
+
+## Verification record — December 18, 2026
+
+- **EPUB import.** The generated fixtures cover EPUB 2 and 3 navigation, chapter anchors, reading order, metadata fallbacks and unsafe or unsupported input. A WebKit and Chrome test checks that a rejected import can be retried, existing TXT positions survive, and only the chosen narration passages reach the fake provider.
+- **Complete books.** Chrome and Playwright WebKit opened the Project Gutenberg EPUBs of *Alice’s Adventures in Wonderland* and *老殘遊記*. The reader found all 12 English and 20 Chinese story chapters, plus front and back matter. The Chinese edition lists only its license in the navigation document, so the reader also recognizes chapter headings embedded in paragraphs. The English EPUB 2 edition imported offline. These checks used a fake narrator. Live Google narration and physical iPhone checks remain pending.
+- **Scope.** The earlier *Alice* issue below concerns the TXT edition. EPUB uses the structure supplied in the archive. [Reader checklist](README.md#real-iphone-checklist)
 
 ## Verification record — December 13, 2026
 
